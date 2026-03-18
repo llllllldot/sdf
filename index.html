@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Голосовой помощник | ВСМ</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a0f18;
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            color: #ffffff;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        html {
+            height: -webkit-fill-available;
+        }
+
+        /* Динамический фон */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 30% 40%, rgba(0, 150, 255, 0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 70%, rgba(0, 100, 200, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .speed-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(90deg, 
+                transparent, 
+                transparent 20px, 
+                rgba(0, 180, 255, 0.03) 20px, 
+                rgba(0, 180, 255, 0.03) 22px);
+            pointer-events: none;
+            z-index: 0;
+            animation: moveLines 8s linear infinite;
+            opacity: 0.5;
+        }
+
+        @keyframes moveLines {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-40px); }
+        }
+
+        .container {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(8, 20, 30, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(0, 200, 255, 0.25);
+            border-radius: 40px;
+            padding: 28px 20px 28px;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 160, 255, 0.3) inset;
+            position: relative;
+            z-index: 10;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .header h1 {
+            font-size: 34px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, #ffffff, #80c8ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .header h1 span {
+            font-size: 36px;
+            filter: drop-shadow(0 0 12px #0088ff);
+        }
+
+        .badge {
+            background: rgba(0, 150, 255, 0.2);
+            border: 1px solid rgba(0, 180, 255, 0.5);
+            border-radius: 60px;
+            padding: 6px 18px;
+            display: inline-block;
+            font-size: 14px;
+            font-weight: 500;
+            color: #a0d8ff;
+            letter-spacing: 0.8px;
+            backdrop-filter: blur(5px);
+            text-transform: uppercase;
+        }
+
+        .mic-status {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 60px;
+            padding: 10px 16px;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 15px;
+            font-weight: 500;
+            color: #d0e4ff;
+        }
+
+        .status-led {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4caf50;
+            box-shadow: 0 0 15px #4caf50;
+            transition: all 0.3s ease;
+            animation: breathe 2s infinite;
+        }
+
+        .status-led.inactive {
+            background: #f44336;
+            box-shadow: 0 0 15px #f44336;
+            animation: none;
+        }
+
+        .status-led.waiting {
+            background: #ffaa00;
+            box-shadow: 0 0 15px #ffaa00;
+            animation: breathe 1.5s infinite;
+        }
+
+        @keyframes breathe {
+            0% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+            100% { opacity: 0.7; transform: scale(1); }
+        }
+
+        .visualizer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            height: 45px;
+            margin: 16px 0 24px;
+        }
+
+        .visualizer-bar {
+            width: 5px;
+            height: 18px;
+            background: linear-gradient(to top, #00aaff, #80d8ff);
+            border-radius: 8px;
+            transition: height 0.1s ease;
+            box-shadow: 0 0 12px #00aaff;
+        }
+
+        .state-indicator {
+            text-align: center;
+            margin: 16px 0 16px;
+            font-size: 16px;
+            font-weight: 500;
+            color: #b0d0ff;
+            min-height: 24px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .display-panel {
+            background: rgba(0, 10, 20, 0.8);
+            border-radius: 28px;
+            padding: 22px 18px;
+            margin: 16px 0 24px;
+            border: 1px solid rgba(0, 200, 255, 0.35);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6), 0 0 15px rgba(0, 160, 255, 0.25) inset;
+        }
+
+        .display-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .display-row:first-child {
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .display-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #60a8ff;
+            font-weight: 400;
+        }
+
+        .display-content {
+            font-size: 20px;
+            font-weight: 500;
+            word-break: break-word;
+            color: #ffffff;
+            min-height: 30px;
+            line-height: 1.4;
+            text-shadow: 0 0 12px rgba(255, 255, 255, 0.3);
+        }
+
+        .display-content.accent {
+            color: #ffb347;
+            font-size: 20px;
+            text-shadow: 0 0 12px #ffb347;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(0, 200, 255, 0.35);
+            color: #ffffff;
+            padding: 16px 20px;
+            border-radius: 50px;
+            font-size: 17px;
+            font-weight: 600;
+            width: 100%;
+            cursor: pointer;
+            transition: 0.15s;
+            -webkit-tap-highlight-color: transparent;
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            letter-spacing: 1px;
+            touch-action: manipulation;
+        }
+
+        .control-btn:active {
+            background: rgba(0, 160, 255, 0.25);
+            border-color: rgba(0, 200, 255, 0.7);
+            transform: scale(0.98);
+        }
+
+        .control-btn.stop {
+            background: rgba(255, 60, 60, 0.2);
+            border-color: rgba(255, 80, 80, 0.5);
+            color: #ffb0b0;
+        }
+
+        .footer {
+            margin-top: 24px;
+            text-align: center;
+            font-size: 12px;
+            color: #406080;
+            letter-spacing: 1px;
+        }
+
+        .speed-indicator {
+            display: inline-block;
+            background: rgba(0, 100, 200, 0.2);
+            padding: 5px 14px;
+            border-radius: 40px;
+            border: 1px solid rgba(0, 150, 255, 0.4);
+            font-size: 12px;
+            color: #80b8ff;
+            font-weight: 500;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .mobile-hint {
+            background: rgba(255, 170, 0, 0.15);
+            border-radius: 30px;
+            padding: 10px 12px;
+            margin: 5px 0 15px;
+            font-size: 14px;
+            color: #ffb347;
+            text-align: center;
+            border: 1px solid rgba(255, 180, 0, 0.4);
+            backdrop-filter: blur(5px);
+            line-height: 1.4;
+        }
+
+        .small-note {
+            font-size: 11px;
+            color: #6080a0;
+            margin-top: 8px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="speed-lines"></div>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span></span> Помощник ВСМ
+            </h1>
+            <div class="badge">ГОЛОСОВОЙ ВВОД</div>
+        </div>
+
+        <div class="mic-status">
+            <span class="status-led" id="statusLed"></span>
+            <span id="statusText">Инициализация...</span>
+        </div>
+
+        <div class="mobile-hint" id="mobileHint">
+            👆 Нажмите "АКТИВИРОВАТЬ", затем "СТАРТ"
+        </div>
+
+        <div class="visualizer" id="visualizer">
+            <div class="visualizer-bar" style="height: 12px;"></div>
+            <div class="visualizer-bar" style="height: 20px;"></div>
+            <div class="visualizer-bar" style="height: 28px;"></div>
+            <div class="visualizer-bar" style="height: 20px;"></div>
+            <div class="visualizer-bar" style="height: 35px;"></div>
+            <div class="visualizer-bar" style="height: 25px;"></div>
+            <div class="visualizer-bar" style="height: 16px;"></div>
+            <div class="visualizer-bar" style="height: 30px;"></div>
+            <div class="visualizer-bar" style="height: 12px;"></div>
+            <div class="visualizer-bar" style="height: 22px;"></div>
+        </div>
+
+        <div class="state-indicator" id="stateIndicator">
+            ⚡ ОЖИДАНИЕ ⚡
+        </div>
+
+        <div class="display-panel">
+            <div class="display-row">
+                <div class="display-label">ВЫ СКАЗАЛИ</div>
+                <div class="display-content" id="commandDisplay">—</div>
+            </div>
+            <div class="display-row">
+                <div class="display-label">ОТВЕТ</div>
+                <div class="display-content accent" id="answerDisplay">Система готова</div>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="control-btn" id="requestPermissionBtn">
+                <span>🎤</span> АКТИВИРОВАТЬ МИКРОФОН
+            </button>
+
+            <button class="control-btn hidden" id="manualStartBtn">
+                <span>🔊</span> СТАРТ
+            </button>
+
+            <button class="control-btn stop hidden" id="stopBtn">
+                <span>⏹️</span> СТОП
+            </button>
+        </div>
+
+        <div class="footer">
+            <span class="speed-indicator">⚡ ВСМ 400 ⚡</span>
+            <div class="small-note" id="browserSupport"></div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // Элементы DOM
+            const statusLed = document.getElementById('statusLed');
+            const statusText = document.getElementById('statusText');
+            const commandDisplay = document.getElementById('commandDisplay');
+            const answerDisplay = document.getElementById('answerDisplay');
+            const stateIndicator = document.getElementById('stateIndicator');
+            const requestPermissionBtn = document.getElementById('requestPermissionBtn');
+            const manualStartBtn = document.getElementById('manualStartBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const mobileHint = document.getElementById('mobileHint');
+            const visualizerBars = document.querySelectorAll('.visualizer-bar');
+            const browserSupportSpan = document.getElementById('browserSupport');
+
+            // Переменные состояния
+            let recognition = null;
+            let isListening = false;
+            let micActive = false;
+            let mediaStream = null;
+            let audioContext = null;
+            let analyser = null;
+            let animationFrame = null;
+            let restartTimeout = null;
+            let isManualStop = false;
+            let finalTranscript = '';
+
+            // Определение устройства
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+            // Проверка поддержки SpeechRecognition
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                statusLed.className = 'status-led inactive';
+                statusText.innerText = 'НЕ ПОДДЕРЖИВАЕТСЯ';
+                browserSupportSpan.innerText = 'Браузер не поддерживает голосовой ввод';
+                mobileHint.style.display = 'none';
+            } else {
+                browserSupportSpan.innerText = isMobile ? '📱 Режим телефона' : '💻 Режим ПК';
+            }
+
+            // Для iOS добавляем специальные классы
+            if (isIOS) {
+                document.body.classList.add('ios-device');
+            }
+
+            // База знаний
+            function getAnswer(command) {
+                const cmd = command.toLowerCase().trim();
+
+                if (cmd.includes('скорость') || (cmd.includes('сколько') && cmd.includes('км'))) {
+                    return 'Текущая скорость 328 км/ч';
+                }
+                if (cmd.includes('давление') && cmd.includes('тормоз')) {
+                    return 'Давление в тормозной системе 7.9 атм';
+                }
+                if (cmd.includes('давление')) {
+                    return 'Давление в пневмосистеме 8.1 атм';
+                }
+                if (cmd.includes('погода') || cmd.includes('температура')) {
+                    return 'На трассе: -9°C, ветер 4 м/с';
+                }
+                if (cmd.includes('диспетчер') || cmd.includes('связь')) {
+                    return 'Связь с диспетчером установлена';
+                }
+                if (cmd.includes('время') || cmd.includes('прибытие') || cmd.includes('сколько осталось')) {
+                    return 'Прибытие через 1 час 12 минут';
+                }
+                if (cmd.includes('состояние') || cmd.includes('диагностика')) {
+                    return 'Все системы работают штатно';
+                }
+                if (cmd.includes('маршрут') || cmd.includes('перегон')) {
+                    return 'Следующий перегон: Тверь — Клин, 64 км';
+                }
+                if (cmd.includes('привет') || cmd.includes('здравствуй')) {
+                    return 'Здравствуйте. Система готова';
+                }
+                if (cmd.includes('что ты умеешь') || cmd.includes('помощь')) {
+                    return 'Спросите: скорость, давление, погоду, время';
+                }
+                return 'Команда не распознана';
+            }
+
+            // Визуализация
+            function setupVisualizer(stream) {
+                if (audioContext) {
+                    audioContext.close();
+                }
+                
+                try {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    analyser = audioContext.createAnalyser();
+                    const source = audioContext.createMediaStreamSource(stream);
+                    source.connect(analyser);
+                    analyser.fftSize = 64;
+                    
+                    const bufferLength = analyser.frequencyBinCount;
+                    const dataArray = new Uint8Array(bufferLength);
+
+                    function updateVisualizer() {
+                        if (!isListening || !analyser) return;
+                        
+                        analyser.getByteFrequencyData(dataArray);
+                        
+                        visualizerBars.forEach((bar, index) => {
+                            if (index < dataArray.length) {
+                                const value = dataArray[index];
+                                const height = Math.max(8, (value / 255) * 55);
+                                bar.style.height = height + 'px';
+                                bar.style.opacity = 0.5 + (value / 255) * 0.5;
+                            }
+                        });
+                        
+                        animationFrame = requestAnimationFrame(updateVisualizer);
+                    }
+                    
+                    updateVisualizer();
+                } catch (e) {
+                    console.warn('Ошибка визуализации:', e);
+                }
+            }
+
+            // Инициализация распознавания
+            function initRecognition() {
+                if (!SpeechRecognition) return false;
+
+                recognition = new SpeechRecognition();
+                recognition.lang = 'ru-RU';
+                recognition.continuous = true;
+                recognition.interimResults = true;
+                recognition.maxAlternatives = 1;
+
+                recognition.onresult = (event) => {
+                    let interimTranscript = '';
+                    
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const transcript = event.results[i][0].transcript;
+                        if (event.results[i].isFinal) {
+                            finalTranscript += transcript;
+                            
+                            commandDisplay.innerText = `"${finalTranscript}"`;
+                            const answer = getAnswer(finalTranscript);
+                            answerDisplay.innerText = answer;
+                            
+                            try {
+                                const utterance = new SpeechSynthesisUtterance(answer);
+                                utterance.lang = 'ru-RU';
+                                utterance.rate = 0.9;
+                                speechSynthesis.speak(utterance);
+                            } catch (e) {}
+                            
+                            finalTranscript = '';
+                        } else {
+                            interimTranscript += transcript;
+                            commandDisplay.innerText = `"${interimTranscript}..."`;
+                        }
+                    }
+                };
+
+                recognition.onerror = (event) => {
+                    console.warn('Ошибка:', event.error);
+                    
+                    if (event.error === 'not-allowed') {
+                        micActive = false;
+                        updateMicStatus(false, 'Доступ запрещен');
+                    }
+                    
+                    if (event.error !== 'aborted' && isListening && !isManualStop) {
+                        restartRecognition();
+                    }
+                };
+
+                recognition.onend = () => {
+                    console.log('Распознавание завершено');
+                    
+                    if (isListening && !isManualStop) {
+                        restartRecognition();
+                    } else {
+                        updateListeningState(false);
+                    }
+                };
+
+                return true;
+            }
+
+            function restartRecognition() {
+                if (restartTimeout) clearTimeout(restartTimeout);
+                
+                restartTimeout = setTimeout(() => {
+                    if (isListening && recognition && !isManualStop && micActive) {
+                        try {
+                            recognition.start();
+                        } catch (e) {
+                            console.warn('Ошибка перезапуска:', e);
+                        }
+                    }
+                }, 800); // Увеличенная задержка для мобильных
+            }
+
+            // Запрос микрофона
+            async function requestMicrophone() {
+                try {
+                    if (mediaStream) {
+                        mediaStream.getTracks().forEach(t => t.stop());
+                    }
+                    
+                    mediaStream = await navigator.mediaDevices.getUserMedia({ 
+                        audio: {
+                            echoCancellation: true,
+                            noiseSuppression: true,
+                            autoGainControl: true
+                        } 
+                    });
+                    
+                    micActive = true;
+                    updateMicStatus(true, 'МИКРОФОН АКТИВЕН');
+                    
+                    requestPermissionBtn.classList.add('hidden');
+                    manualStartBtn.classList.remove('hidden');
+                    mobileHint.innerHTML = isMobile ? '👆 Нажмите "СТАРТ" и говорите' : '👆 Нажмите "СТАРТ" для начала';
+                    
+                    if (!recognition) {
+                        initRecognition();
+                    }
+                    
+                    return true;
+                } catch (err) {
+                    console.error('Ошибка:', err);
+                    micActive = false;
+                    updateMicStatus(false, 'НЕТ ДОСТУПА');
+                    return false;
+                }
+            }
+
+            function updateMicStatus(active, text) {
+                statusText.innerText = text;
+                if (active) {
+                    statusLed.className = 'status-led';
+                } else {
+                    statusLed.className = 'status-led inactive';
+                }
+            }
+
+            function startListening() {
+                if (!micActive || !recognition) {
+                    if (isMobile) {
+                        alert('Сначала активируйте микрофон кнопкой выше');
+                    } else {
+                        alert('Активируйте микрофон');
+                    }
+                    return;
+                }
+                
+                isManualStop = false;
+                isListening = true;
+                
+                try {
+                    recognition.start();
+                    if (mediaStream) {
+                        setupVisualizer(mediaStream);
+                    }
+                    updateListeningState(true);
+                } catch (e) {
+                    console.warn('Ошибка старта:', e);
+                    // Пробуем перезапустить
+                    try {
+                        recognition.stop();
+                        setTimeout(() => {
+                            if (isListening) recognition.start();
+                        }, 500);
+                    } catch (err) {}
+                }
+            }
+
+            function stopListening() {
+                isManualStop = true;
+                isListening = false;
+                
+                if (recognition) {
+                    try {
+                        recognition.stop();
+                    } catch (e) {}
+                }
+                
+                if (animationFrame) {
+                    cancelAnimationFrame(animationFrame);
+                }
+                
+                if (audioContext) {
+                    audioContext.close();
+                }
+                
+                updateListeningState(false);
+            }
+
+            function updateListeningState(listening) {
+                if (listening) {
+                    stateIndicator.innerHTML = '🎤 СЛУШАЮ...';
+                    stopBtn.classList.remove('hidden');
+                    manualStartBtn.classList.add('hidden');
+                } else {
+                    stateIndicator.innerHTML = '⚡ ОЖИДАНИЕ ⚡';
+                    stopBtn.classList.add('hidden');
+                    
+                    if (micActive) {
+                        manualStartBtn.classList.remove('hidden');
+                    }
+                    
+                    // Сброс визуализатора
+                    visualizerBars.forEach(bar => {
+                        bar.style.height = '18px';
+                        bar.style.opacity = '0.5';
+                    });
+                }
+            }
+
+            // Обработчики кнопок
+            requestPermissionBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                requestMicrophone();
+            });
+
+            manualStartBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                startListening();
+            });
+
+            stopBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                stopListening();
+            });
+
+            // При загрузке
+            window.addEventListener('load', () => {
+                if (!SpeechRecognition) return;
+                
+                if (isMobile) {
+                    statusText.innerText = 'НАЖМИТЕ АКТИВИРОВАТЬ';
+                    statusLed.className = 'status-led waiting';
+                } else {
+                    // На ПК пробуем сразу запросить
+                    setTimeout(() => {
+                        requestMicrophone().catch(() => {});
+                    }, 500);
+                }
+            });
+
+            // Обработка потери видимости
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && isListening) {
+                    if (recognition) {
+                        try { recognition.stop(); } catch (e) {}
+                    }
+                }
+            });
+
+            // Для iOS: требуется пользовательский жест
+            if (isIOS) {
+                document.addEventListener('touchstart', function iosInit() {
+                    document.removeEventListener('touchstart', iosInit);
+                }, { once: true });
+            }
+        })();
+    </script>
+</body>
+</html>
